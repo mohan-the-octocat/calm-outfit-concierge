@@ -1,6 +1,7 @@
 import os
 import io
 import json
+from pathlib import Path
 from typing import List, Optional
 
 import numpy as np
@@ -76,10 +77,20 @@ class CatalogStore:
 
 catalog_store = CatalogStore()
 
+BASE_DIR = Path(__file__).parent
+SAMPLE_CSV = BASE_DIR / "data" / "sample_styles.csv"
+
 # Optionally load sample catalog if provided
-sample_path = os.environ.get("CATALOG_CSV")
+sample_path = os.environ.get("CATALOG_CSV") or (str(SAMPLE_CSV) if SAMPLE_CSV.exists() else None)
 if sample_path and os.path.exists(sample_path):
     catalog_store.load_csv(sample_path)
+    auto_embed = os.environ.get("AUTO_EMBED_SAMPLE", "true").lower() == "true"
+    if auto_embed:
+        try:
+            catalog_store.embed(text_column="productDisplayName")
+        except Exception as e:
+            # Log and continue; embedding can be invoked via /embed
+            print(f"[startup] embedding sample catalog failed: {e}")
 
 # ---- Schemas ----
 
@@ -173,4 +184,3 @@ def query(req: QueryRequest):
     except Exception as e:
         raise HTTPException(500, detail=str(e))
     return QueryResponse(results=[QueryResponseItem(**r) for r in results])
-
